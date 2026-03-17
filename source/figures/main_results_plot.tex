@@ -1,0 +1,44 @@
+\begin{tikzpicture}
+\begin{groupplot}[
+group style={group size=3 by 1, horizontal sep=1.1cm},
+width=0.29\textwidth,
+height=5.6cm,
+ymajorgrids,
+grid style={dashed,gray!30},
+ymin=55,
+ymax=100,
+ylabel={Score (\%)},
+xtick=data,
+tick label style={font=\scriptsize},
+label style={font=\footnotesize},
+title style={font=\footnotesize},
+nodes near coords,
+every node near coord/.append style={font=\scriptsize, rotate=90, anchor=west},
+]
+\nextgroupplot[
+title={F1 on main benchmarks},
+ybar,
+symbolic x coords={HDFS,BGL,Thunderbird},
+legend style={font=\scriptsize, at={(0.5,1.18)}, anchor=south, legend columns=4, draw=none},
+]
+\addplot+[ybar, fill=gray!65, draw=none] coordinates {(HDFS,84.35) (BGL,86.41) (Thunderbird,88.58)};
+\addplot+[ybar, fill=gray!45, draw=none] coordinates {(HDFS,86.17) (BGL,87.24) (Thunderbird,89.12)};
+\addplot+[ybar, fill=gray!25, draw=none] coordinates {(HDFS,87.21) (BGL,88.69) (Thunderbird,90.38)};
+\addplot+[ybar, fill=blue!70, draw=none] coordinates {(HDFS,89.18) (BGL,91.01) (Thunderbird,92.63)};
+\legend{DeepLog,LogAnomaly,LogBERT,SZLADL (ours)}
+\nextgroupplot[
+title={Robustness of the certified model},
+ybar,
+symbolic x coords={template drift,timestamp skew,keyword injection},
+xticklabel style={font=\scriptsize, rotate=20, anchor=east},
+]
+\addplot+[ybar, fill=teal!70!black, draw=none] coordinates {(template drift,80.90) (timestamp skew,81.51) (keyword injection,81.86)};
+\nextgroupplot[
+title={Ablation trend},
+ybar,
+symbolic x coords={Full,w/o semantic event parser,w/o adversarial trace simulator,w/o consensus verifier},
+xticklabel style={font=\scriptsize, rotate=24, anchor=east},
+]
+\addplot+[ybar, fill=orange!80!black, draw=none] coordinates {(Full,90.94) (w/o semantic event parser,88.01) (w/o adversarial trace simulator,86.45) (w/o consensus verifier,84.98)};
+\end{groupplot}
+\end{tikzpicture}

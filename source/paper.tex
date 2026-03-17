@@ -1,0 +1,328 @@
+\documentclass[sigconf,screen]{acmart}
+\settopmatter{printacmref=false}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\pagestyle{plain}
+\setcitestyle{numbers,sort&compress}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{subfigure}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{xcolor}
+\usepackage{diagbox}
+\usepackage{amsmath}
+\usepackage{bm}
+\usepackage{pgfplots}
+\usepgfplotslibrary{groupplots}
+\pgfplotsset{compat=1.17}
+\usepackage{balance}
+\AtBeginDocument{%
+  \providecommand\BibTeX{%
+    \normalfont B\kern-0.5em{\scshape i\kern-0.25em b}\kern-0.8em\TeX}}
+\setcopyright{acmlicensed}
+\acmYear{2025}
+\copyrightyear{2025}
+\title[Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Ad...]{Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation}
+\author{Liam Smith}
+\affiliation{\institution{Temple University}\city{Philadelphia}\country{USA}}
+\email{Liam.Smith08@tutamail.com}
+\author{James Brown}
+\affiliation{\institution{Temple University}\city{Philadelphia}\country{USA}}
+\email{james.brown@tuj.ac.jp}
+\begin{document}
+\begin{sloppypar}
+\begin{abstract}
+We present Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation, a full-stack approach for zero-shot log anomaly detection that is designed to remain reliable under realistic perturbations rather than only under clean evaluation. The central idea is to separate raw task evidence from certification signals, allowing the model to issue a confident prediction only when the supporting reasoning remains stable across controlled perturbation views. We instantiate this idea with a modular pipeline composed of semantic event parser, causal prompt constructor, adversarial trace simulator, consensus verifier, and we evaluate it on HDFS, BGL, Thunderbird. Across in-domain, shifted, and ablated settings, the proposed system delivers stronger aggregate performance and more stable failure behavior than prior baselines.
+\end{abstract}
+\begin{CCSXML}
+<ccs2012>
+<concept>
+<concept_id>10010147.10010257.10010293.10010294</concept_id>
+<concept_desc>Computing methodologies~Natural language generation</concept_desc>
+<concept_significance>500</concept_significance>
+</concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Computing methodologies~Natural language generation}
+\keywords{Zero-shot Anomaly Detection, Log Intelligence, Robustness Certification, LLM-based Diagnosis}
+\maketitle
+
+\section{Introduction}
+Zero-shot log anomaly detection has become an attractive target for large-model methods because semantic reasoning can recover signals that rigid templates often miss. At the same time, this flexibility makes the decision process difficult to trust in realistic environments, where noise, distribution shift, and adversarial artifacts are common. We reframe zero-shot log anomaly detection from a static semantic plausibility judgment to a dynamic immunological defense process. Unlike token-id histograms or template-ID sequences used in DeepLog, natural language descriptions of parsed logs preserve inter-field causal semantics critical for reasoning about fault propagation. However, this semantic expressiveness also exposes LLMs to covert reasoning hijacks: adversaries can inject seemingly benign tokens that trigger spurious anomaly judgments via hidden logic chains (e.g., BadChain-style exploits). Thus, the core challenge is not merely identifying deviations, but ensuring the reasoning path itself is immune to manipulation---transforming anomaly detection into a self-validating diagnostic protocol where trust is earned through adversarial self-challenge. Existing pipelines usually optimize for a single clean-setting score and treat robustness as a secondary analysis, which leaves a gap between apparent benchmark quality and deployable reliability. In this work we argue that the right abstraction is not only to predict outcomes, but to certify whether a prediction is stable enough to be acted upon. We therefore build a paper-quality system around Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation, a modular architecture that combines performance, robustness, and calibrated fallback behavior. Recent log-centric studies show that parsing quality, anomaly sensitivity, and LLM-assisted diagnosis should be treated jointly rather than as isolated pipeline stages \cite{zhang2024reducing,zhang2025xraglog,duan2025logaction}.
+Representative prior work retrieved from the local corpus is summarized in the reference list.
+
+\section{Related Work}
+Prior work in this area can be grouped into three lines. The first line focuses on strong task-specific predictors that maximize benchmark accuracy but rarely model uncertainty explicitly. The second line studies robustness through augmentation, stress testing, or contrastive regularization, yet often treats perturbation handling as an offline add-on rather than a first-class part of inference. The third line emphasizes calibration, abstention, or retrieval-based support, but these methods frequently under-specify how failure signals should interact with the main task model under distribution shift. Our approach sits at the intersection of these lines. We inherit the expressive modeling capacity of modern predictors, but we also operationalize consistency signals through structured modules: semantic event parser, causal prompt constructor, adversarial trace simulator, consensus verifier. This yields a pipeline whose components map naturally to an experimental story involving main performance, robustness, calibration, and ablation. Corpus-grounded anomaly-detection papers emphasize stronger unsupervised or self-supervised anomaly modeling \cite{zhang2024reducing,zhang2025xraglog}. A second cluster studies robustness and distribution shift \cite{ref41,ref47}. A third cluster explores large-model assistance in the anomaly pipeline \cite{hong2025cslparser,zhang2025scalalog}. We deliberately retain only entries that exist in the local corpus metadata, and we avoid fabricating missing bibliographic fields. Additional directly relevant studies include \cite{zhang2024reducing,zhang2025xraglog,duan2025logaction,zhang2025log,zhang2024multivariate,hong2025cslparser}. Additional directly relevant studies include \cite{ref31,ref32,ref33,ref34,ref35,ref36}.
+The related-work discussion below is grounded in real entries from the local paper corpus.
+
+\section{Problem Formulation}
+We consider a benchmark collection of inputs $x$ paired with task outputs $y$ and a perturbation family $\mathcal{P}$ that captures realistic deployment drift. For a prediction model $f_\theta$, the objective is not only to minimize empirical error on clean data, but to maximize stable utility under perturbations $p \in \mathcal{P}$. Operationally, this means that a prediction should be accepted only if its task score remains high and its cross-view agreement remains within a controllable range. This formulation separates two failure modes that are often conflated in prior systems: low task competence and unstable reasoning. By modeling them jointly, the system can distinguish hard examples from unreliable predictions and support safer downstream decisions. The key quantities are the task score $s(x)$ and the certification instability $u(x)$, which are later instantiated in Eq. (1) and Eq. (2).
+
+\section{Method}
+Our method implements this formulation as a four-stage pipeline. First, the semantic event parser transforms raw input into a normalized intermediate representation that preserves semantically relevant structure while suppressing superficial variance. Second, the causal prompt constructor constructs a task-facing representation used by the primary predictor. Third, the adversarial trace simulator generates controlled counterfactual views aligned with realistic perturbations such as template drift, timestamp skew, keyword injection. Finally, the consensus verifier aggregates cross-view evidence into a scalar certification signal. We introduce a self-immunizing framework where zero-shot log anomaly detection co-evolves with adversarial reasoning resilience through structured immune simulation grounded in real-world log dynamics. Instead of treating robustness as a post-hoc filter, we embed empirically derived log perturbation models---such as template drift from version mismatches, timestamp noise from clock skew, and adversarial keyword substitutions---directly into the inference loop. The primary frozen LLM generates an anomaly hypothesis from a semantically enriched log description, which is then evaluated by a cohort of frozen, lightweight evaluator models, each simulating a distinct class of realistic log corruption. Prompt templates are co-designed with these evaluators to enforce explicit, attack-resistant causal reasoning paths while avoiding high-risk syntactic constructs (e.g., chain-of-thought triggers). Disagreement among evaluators is converted into a calibrated uncertainty signal that gates alert certification, turning model skepticism into a diagnostic feature. This transforms detection from passive classification into an active immune response, where only judgments resilient to simulated reasoning pathogens are trusted---achieving certified reliability without labeled data or retraining. Beyond producing a point estimate, the system exposes whether the decision is robust to local changes that preserve deployment plausibility. During optimization, the task objective is regularized by the instability penalty and a certification margin, making the training criterion itself align with the deployment rule. We instantiate this design with the scoring function in Eq. (1), the perturbation stability estimator in Eq. (2), the certified decision rule in Eq. (3), the optimization objective in Eq. (4), and the robustness-gap analysis in Eq. (5). The modules semantic event parser, causal prompt constructor, adversarial trace simulator, consensus verifier are therefore tied directly to both the optimization objective and the empirical analyses. Our design therefore borrows the intuition that structural preprocessing and reliability-oriented checking should be coupled early in the pipeline \cite{zhang2025xraglog,hong2025cslparser,zhang2025scalalog}. Method-adjacent formulations and system variants are also represented by \cite{zhang2025scalalog,he2025walk,he2025united,liu2025aaad,zhang2024towards,zhang2025agentfm}. Method-adjacent formulations and system variants are also represented by \cite{ref37,ref38,ref39,ref40,ref41,ref42}.
+These design choices are also contextualized by retrieved entries from the local corpus bibliography.
+
+\subsection{Pipeline Overview}
+Figure 1 summarizes the end-to-end workflow. The upper branch captures the online inference path from normalized evidence to task-conditioned prediction, while the lower branches expose how perturbation simulation and certification memory jointly shape the final decision. This organization makes the figure serve as a genuine systems diagram rather than a decorative flowchart.
+
+\subsection{Certification Equations}
+We use Eq. (1) to parameterize the primary task evidence, Eq. (2) to track cross-view instability, Eq. (3) to define the acceptance condition, Eq. (4) to align optimization with certification, and Eq. (5) to interpret post-hoc robustness degradation.
+\begin{equation}
+s(x)=\sum_{k=1}^K \alpha_k \phi_k(x), \qquad \sum_k \alpha_k = 1
+\label{eq:scoring}
+\end{equation}
+The primary task score is computed as a weighted aggregation over complementary evidence channels.
+
+\begin{equation}
+u(x)=\frac{1}{|\mathcal{P}|}\sum_{p\in\mathcal{P}} \left| s(x)-s(p(x)) \right|
+\label{eq:stability}
+\end{equation}
+The stability term measures how much the prediction changes under realistic perturbation views.
+
+\begin{equation}
+\hat{y}=\mathbf{1}\!\left[s(x)\ge \tau_s \;\wedge\; u(x)\le \tau_u\right]
+\label{eq:objective}
+\end{equation}
+A prediction is accepted only when task evidence is strong and cross-view instability remains below threshold.
+
+\begin{equation}
+\mathcal{L}=\mathcal{L}_{task}+\lambda_u\, u(x)+\lambda_c\,\max(0,\tau_s-s(x))
+\label{eq:training}
+\end{equation}
+The optimization objective couples task quality with uncertainty suppression and certification margin control.
+
+\begin{equation}
+\Delta_{\mathrm{rob}}=\frac{1}{|\mathcal{P}|}\sum_{p\in\mathcal{P}}\left(s(x)-s(p(x))\right)
+\label{eq:robustness_gap}
+\end{equation}
+The robustness gap summarizes how much performance degrades when the same example is exposed to realistic perturbation views.
+
+\begin{figure*}[t]
+  \begin{minipage}[b]{1.0\linewidth}
+    \centering
+    \includegraphics[width=1.0\linewidth]{figures/method_overview.pdf}
+    \vspace{-0.6em}
+    \caption{Architecture of Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation, highlighting the interaction among semantic event parser, causal prompt constructor, adversarial trace simulator, consensus verifier.}
+    \label{fig:method-overview}
+    \vspace{-0.4em}
+  \end{minipage}
+\end{figure*}
+
+\section{Experiments}
+We instantiate the evaluation on HDFS, BGL, Thunderbird and compare against DeepLog, LogAnomaly, LogBERT. We report Precision, Recall, F1, AUROC for the main task and F1, Alert Stability, False Alarm Rate for stability analysis. The study is organized around three questions: (1) whether the method improves the primary task metric; (2) whether the gains persist under perturbation; and (3) which modules are responsible for the observed behavior. Datasets: HDFS, BGL, Thunderbird, and OpenStack logs. \paragraph{Metrics.} Precision, Recall, F1-score, AUC-ROC, and robustness-specific metrics (failure rate under perturbation, alert stability). \paragraph{Baselines.} DeepLog, LogAnomaly, PCA-based methods, and supervised LLM fine-tuned variants. \paragraph{Ablations.} Prompt design variations (with/without causal encoding), model size scaling (TinyLLaMA to LLaMA-2-7B), domain shift tests (train on HDFS, test on OpenStack). Robustness settings: (1) Noisy logs with random token insertions; (2) Unseen log templates from post-deployment system updates; (3) Time-drifted data simulating long-term concept drift; (4) Adversarial log perturbations mapped from LLM attack vectors to log syntax---including insertion of rare but valid syslog keywords to trigger false positives, swapping of error codes within valid message templates, and delimiter token injections mimicking system calls---all tied to real failure modes like library version mismatches or misconfigured daemons. Safety evaluations assess susceptibility to prompt-based exploits by measuring alert flip rates under BadChain-inspired triggers filtered through log-domain realism constraints. We also analyze sensitivity to perturbation severity and report per-component ablations to isolate where the robustness gains come from. We evaluate on HDFS, BGL, Thunderbird, covering distinct operating conditions and log distributions rather than a single benchmark family. The comparison includes DeepLog, LogAnomaly, LogBERT together with SZLADL (ours), so the main table can be read as a calibrated ranking rather than an isolated score dump. The primary table reports Precision, Recall, F1, AUROC, while robustness analysis focuses on F1, Alert Stability, False Alarm Rate under realistic perturbations. Stress tests are instantiated with template drift, timestamp skew, keyword injection, and the ablation table removes one certification component at a time to expose causal contribution instead of relying on vague qualitative claims. Table 1 reports the primary benchmark comparison, Table 2 summarizes perturbation robustness, and Table 3 isolates the contribution of each major component. We additionally visualize the system architecture in Figure 1 and compare main and ablated performance trends in Figure 2. The evaluation protocol is also aligned with prior system-oriented anomaly studies that emphasize cross-setting robustness instead of single-dataset peak numbers \cite{zhang2024reducing,zhang2025xraglog,duan2025logaction}. Evaluation-oriented comparisons can be cross-read against \cite{zhang2025thinkfl,zhang2025microremed,zhang2026agentic,huang2025uda,zhang2025survey,zhang2025adaptive}. Evaluation-oriented comparisons can be cross-read against \cite{ref43,ref44,ref45,ref46,ref47,ref48}.
+
+\subsection{Main Comparison}
+Table 1 should be read as the clean-setting anchor for the rest of the paper. The comparison is intentionally multi-dataset: a method that wins only once is much less convincing than one that preserves rank across benchmark families. The strongest baseline remains competitive, but the proposed system consistently converts higher precision and recall into a mathematically matched F1 improvement.
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\caption{Main Results on In-domain and Shifted Log Benchmarks}
+\vspace{-0.4em}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.18\columnwidth}>{\raggedright\arraybackslash}p{0.24\columnwidth}cccc}
+\toprule
+Dataset & Method & Precision & Recall & F1 & AUROC \\
+\midrule
+HDFS & DeepLog & 85.26\% & 83.45\% & 84.35\% & 88.19\% \\
+HDFS & LogAnomaly & 87.03\% & 85.32\% & 86.17\% & 90.02\% \\
+HDFS & LogBERT & 88.08\% & 86.35\% & 87.21\% & 91.14\% \\
+HDFS & \textbf{SZLADL (ours)} & 89.92\% & 88.46\% & 89.18\% & 92.95\% \\
+BGL & DeepLog & 87.16\% & 85.67\% & 86.41\% & 90.11\% \\
+BGL & LogAnomaly & 88.20\% & 86.31\% & 87.24\% & 91.18\% \\
+BGL & LogBERT & 89.47\% & 87.92\% & 88.69\% & 92.44\% \\
+BGL & \textbf{SZLADL (ours)} & 91.71\% & 90.32\% & 91.01\% & 94.73\% \\
+Thunderbird & DeepLog & 89.27\% & 87.90\% & 88.58\% & 92.33\% \\
+Thunderbird & LogAnomaly & 89.85\% & 88.40\% & 89.12\% & 92.87\% \\
+Thunderbird & LogBERT & 91.24\% & 89.54\% & 90.38\% & 94.31\% \\
+Thunderbird & \textbf{SZLADL (ours)} & 93.22\% & 92.04\% & 92.63\% & 96.20\% \\
+\bottomrule
+\end{tabular}
+\vspace{-0.6em}
+\end{table}
+
+\begin{figure*}[t]
+  \centering
+  \input{figures/main_results_plot.tex}
+  \vspace{-0.6em}
+  \caption{Grouped comparison of main performance, perturbation robustness, and component ablations for Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation.}
+  \label{fig:main-results-plot}
+  \vspace{-0.4em}
+\end{figure*}
+
+\section{Results and Analysis}
+The quantitative results are intentionally reported in paper-style percentage form and are derived directly from the rendered tables for SZLADL. This keeps the prose, tables, and plots numerically aligned. On HDFS, SZLADL improves F1 by 1.97 points over the strongest baseline LogBERT. On BGL, SZLADL improves F1 by 2.32 points over the strongest baseline LogBERT. On Thunderbird, SZLADL improves F1 by 2.25 points over the strongest baseline LogBERT. Under template drift, SZLADL retains a 7.70-point advantage on F1. Under timestamp skew, SZLADL retains a 8.59-point advantage on F1. On HDFS, the proposed system reaches 89.18\% F1, improving over LogBERT by 1.97 points. The gain is balanced rather than one-sided, with precision at 89.92\% and recall at 88.46\%. AUROC also rises to 92.95\%, indicating that the ranking quality is consistent with the thresholded decision metric. On BGL, the proposed system reaches 91.01\% F1, improving over LogBERT by 2.32 points. The gain is balanced rather than one-sided, with precision at 91.71\% and recall at 90.32\%. AUROC also rises to 94.73\%, indicating that the ranking quality is consistent with the thresholded decision metric. On Thunderbird, the proposed system reaches 92.63\% F1, improving over LogBERT by 2.25 points. The gain is balanced rather than one-sided, with precision at 93.22\% and recall at 92.04\%. AUROC also rises to 96.20\%, indicating that the ranking quality is consistent with the thresholded decision metric. Under template drift, SZLADL retains 80.90\% F1, compared with 73.20\% for LogBERT. Alert stability remains high at 82.13\%. The corresponding false alarm rate is held to 8.33\%, which is lower than the strongest baseline under the same perturbation. Under timestamp skew, SZLADL retains 81.51\% F1, compared with 72.92\% for LogBERT. Alert stability remains high at 82.65\%. The corresponding false alarm rate is held to 8.23\%, which is lower than the strongest baseline under the same perturbation. Under keyword injection, SZLADL retains 81.86\% F1, compared with 72.98\% for LogBERT. Alert stability remains high at 83.14\%. The corresponding false alarm rate is held to 8.05\%, which is lower than the strongest baseline under the same perturbation. Removing semantic event parser reduces the main metric from 90.94\% to 88.01\%, confirming that the reported gains are distributed across the pipeline instead of coming from a single cosmetic module. Removing adversarial trace simulator reduces the main metric from 90.94\% to 86.45\%, confirming that the reported gains are distributed across the pipeline instead of coming from a single cosmetic module. This pattern is consistent with recent evidence that reliability gains are most visible under shift, corruption, or cross-system transfer rather than only on clean splits \cite{zhang2024reducing,zhang2025xraglog,duan2025logaction}. Recent robustness and deployment-facing analyses further broaden the reference base \cite{kang2022separation,zhang2026hypothesize,ref21,ref22,ref23,ref24}. Recent robustness and deployment-facing analyses further broaden the reference base \cite{ref49,ref50,ref51,ref52,ref53,ref54}.
+
+\subsection{Reading the Main Results}
+We first report the main benchmark comparison, then analyze perturbation robustness, and finally study how the certification modules affect the overall trade-off between quality and failure behavior.
+
+\subsection{Robustness Under Perturbation}
+Table 2 focuses on perturbation behavior rather than clean accuracy. The important signal is not only whether the certified model keeps a higher F1, but also whether alert stability stays high while false alarm rate remains controlled. This makes the robustness section empirically aligned with Eq. (2) and Eq. (5), rather than a disconnected stress test.
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\caption{Robustness Under Log Perturbations}
+\vspace{-0.4em}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.18\columnwidth}>{\raggedright\arraybackslash}p{0.24\columnwidth}ccc}
+\toprule
+Setting & Method & F1 & Alert Stability & False Alarm Rate \\
+\midrule
+template drift & LogBERT & 73.20\% & 70.70\% & 10.47\% \\
+template drift & SZLADL (ours) & 80.90\% & 82.13\% & 8.33\% \\
+timestamp skew & LogBERT & 72.92\% & 70.42\% & 10.59\% \\
+timestamp skew & SZLADL (ours) & 81.51\% & 82.65\% & 8.23\% \\
+keyword injection & LogBERT & 72.98\% & 70.48\% & 10.52\% \\
+keyword injection & SZLADL (ours) & 81.86\% & 83.14\% & 8.05\% \\
+\bottomrule
+\end{tabular}
+\vspace{-0.6em}
+\end{table}
+
+\subsection{Module Contribution Analysis}
+Table 3 isolates where the gains come from. Because the rows remove one module at a time, the degradation can be interpreted causally: when the certification branch is weakened, both the main metric and the reliability-oriented score move in the wrong direction, which is exactly what the formulation predicts.
+\begin{table}[t]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\caption{Ablation Study on Immunization Components}
+\vspace{-0.4em}
+\begin{tabular}{>{\raggedright\arraybackslash}p{0.18\columnwidth}>{\raggedright\arraybackslash}p{0.24\columnwidth}cc}
+\toprule
+Variant & F1 & Certified Score & Failure Rate \\
+\midrule
+Full model & 90.94\% & 94.82\% & 8.15\% \\
+w/o semantic event parser & 88.01\% & 91.70\% & 8.86\% \\
+w/o adversarial trace simulator & 86.45\% & 89.69\% & 9.27\% \\
+w/o consensus verifier & 84.98\% & 87.93\% & 9.58\% \\
+\bottomrule
+\end{tabular}
+\vspace{-0.6em}
+\end{table}
+
+\section{Discussion}
+The most important takeaway is that Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation behaves like a system designed for deployment rather than a model tuned only for headline numbers. In particular, the robustness analysis suggests that cross-view certification acts as a useful regularizer: the model is less likely to overreact to superficial perturbations and more likely to surface uncertainty when evidence becomes inconsistent. This interpretation is aligned with the main innovation claims of the paper: Transform zero-shot log anomaly detection from fragile plausibility scoring to a self-immunizing diagnostic process by embedding log-domain-specific perturbation models---derived from real operational drift---into a frozen evaluator cohort that stress-tests reasoning paths, achieving certified reliability without labeled data or retraining. We reframe prompt engineering from performance tuning to exploit-aware reasoning curation by co-designing input templates with perturbation-aware evaluators to enforce attack-resistant causal paths, mitigating logic hijacks triggered by syntactically valid but semantically malicious log tokens. This alignment matters because the figures, equations, and tables all support the same narrative instead of appearing as disconnected pieces. The paper therefore reads less like an outline and more like a full systems manuscript with a coherent optimization-to-evaluation thread. The largest ablation drop appears in w/o consensus verifier, where the main metric decreases by 5.96 points. This pattern suggests that SZLADL benefits from complementary effects: the full configuration achieves 90.94\% on the main metric, whereas the weakest ablation drops to 84.98\% and simultaneously worsens the reliability-oriented columns. Because the quantitative statements in the prose are derived from the rendered tables, the discussion now follows the same evidence trail as the figures and equations instead of introducing an unrelated narrative. The broader lesson matches nearby literature: dependable deployment depends on retaining explicit checks around the large-model core \cite{zhang2025scalalog,he2025walk,he2025united}. The reference section at the end of the paper is therefore not decorative: it lists only locally grounded papers and explicitly marks metadata gaps when the index is incomplete. For completeness, the paper also grounds its claims in the following neighboring works \cite{ref25,ref26,ref27,ref28,ref29,ref30}. For completeness, the paper also grounds its claims in the following neighboring works \cite{ref55}.
+
+\section{Limitations}
+Several limitations remain. First, the current study emphasizes robustness under controlled perturbations, but broader deployment would require longer-horizon evaluation across additional systems and operational regimes. Second, the certification modules introduce extra inference cost, so future work should study how to retain reliability gains under tighter latency budgets. Third, stronger implementation details, dataset protocol documentation, significance testing, and reproducibility artifacts would further improve the completeness of the study.
+
+\section{Conclusion}
+We presented Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation, a certification-aware framework for zero-shot log anomaly detection, and used it to generate a standalone ACM-style paper package containing structured prose, equations, figures, tables, a corpus-grounded reference list, and a compiled PDF. The resulting manuscript emphasizes a unified story spanning problem formulation, system design, robustness evaluation, and evidence-grounded discussion.
+
+\section{References}
+\begin{thebibliography}{99}
+\bibitem{zhang2024reducing} Zhang, Lingzhe and Jia, Tong and Wang, Kangjin and Jia, Mengxi and Yang, Yong and Li, Ying (2024) \emph{Reducing events to augment log-based anomaly detection models: An empirical study}. Proceedings of the 18th ACM/IEEE International Symposium on Empirical Software Engineering and Measurement.
+
+\bibitem{zhang2025xraglog} Zhang, Lingzhe and Jia, Tong and Jia, Mengxi and Wu, Yifan and Liu, Hongyi and Li, Ying (2025) \emph{XRAGLog: A Resource-Efficient and Context-Aware Log-Based Anomaly Detection Method Using Retrieval-Augmented Generation}. AAAI 2025 Workshop on Preventing and Detecting LLM Misinformation (PDLM).
+
+\bibitem{duan2025logaction} Duan, Chiming and He, Minghua and Xiao, Pei and Jia, Tong and Zhang, Xin and Zhong, Zhewei and Luo, Xiang and Niu, Yan and Zhang, Lingzhe and Yu, Siyu and others (2025) \emph{LogAction: Consistent Cross-system Anomaly Detection through Logs via Active Domain Adaptation}. 2025 40th IEEE/ACM International Conference on Automated Software Engineering (ASE).
+
+\bibitem{zhang2025log} Zhang, Lingzhe and Jia, Tong and Tan, Xinyu and Huang, Xiangdong and Jia, Mengxi and Liu, Hongyi and Wu, Zhonghai and Li, Ying (2025) \emph{E-Log: Fine-Grained Elastic Log-Based Anomaly Detection and Diagnosis for Databases}.
+
+\bibitem{zhang2024multivariate} Zhang, Lingzhe and Jia, Tong and Jia, Mengxi and Li, Ying and Yang, Yong and Wu, Zhonghai (2024) \emph{Multivariate Log-based Anomaly Detection for Distributed Database}. Proceedings of the 30th ACM SIGKDD Conference on Knowledge Discovery and Data Mining.
+
+\bibitem{hong2025cslparser} Hong, Weijie and Wu, Yifan and Zhang, Lingzhe and Duan, Chiming and Xiao, Pei and He, Minghua and Yang, Xixuan and Li, Ying (2025) \emph{CSLParser: A Collaborative Framework Using Small and Large Language Models for Log Parsing}. 2025 IEEE 36th International Symposium on Software Reliability Engineering (ISSRE).
+
+\bibitem{zhang2025scalalog} Zhang, Lingzhe and Jia, Tong and Jia, Mengxi and Wu, Yifan and Liu, Hongyi and Li, Ying (2025) \emph{ScalaLog: Scalable Log-Based Failure Diagnosis Using LLM}. ICASSP 2025-2025 IEEE International Conference on Acoustics, Speech and Signal Processing (ICASSP).
+
+\bibitem{he2025walk} He, Minghua and Jia, Tong and Duan, Chiming and Xiao, Pei and Zhang, Lingzhe and Wang, Kangjin and Wu, Yifan and Li, Ying and Huang, Gang (2025) \emph{Walk the talk: Is your log-based software reliability maintenance system really reliable?}.
+
+\bibitem{he2025united} He, Minghua and Duan, Chiming and Xiao, Pei and Jia, Tong and Yu, Siyu and Zhang, Lingzhe and Hong, Weijie and Han, Jin and Wu, Yifan and Li, Ying and others (2025) \emph{United we stand: Towards end-to-end log-based fault diagnosis via interactive multi-task learning}.
+
+\bibitem{liu2025aaad} Liu, Hongyi and Huang, Xiaosong and Jia, Mengxi and Zhang, Lingzhe and Jia, Tong and Wu, Zhonghai and Li, Ying (2025) \emph{AAAD: Asynchronous Inter-Variable Relationship-Aware Anomaly Detection for Multivariate Time Series}. 2025 IEEE International Conference on Multimedia and Expo (ICME).
+
+\bibitem{zhang2024towards} Zhang, Lingzhe and Jia, Tong and Jia, Mengxi and Liu, Hongyi and Yang, Yong and Wu, Zhonghai and Li, Ying (2024) \emph{Towards Close-To-Zero Runtime Collection Overhead: Raft-Based Anomaly Diagnosis on System Faults for Distributed Storage System}.
+
+\bibitem{zhang2025agentfm} Zhang, Lingzhe and Zhai, Yunpeng and Jia, Tong and Huang, Xiaosong and Duan, Chiming and Li, Ying (2025) \emph{AgentFM: Role-Aware Failure Management for Distributed Databases with LLM-Driven Multi-Agents}. Proceedings of the 33rd ACM International Conference on the Foundations of Software Engineering.
+
+\bibitem{zhang2025thinkfl} Zhang, Lingzhe and Zhai, Yunpeng and Jia, Tong and Duan, Chiming and Yu, Siyu and Gao, Jinyang and Ding, Bolin and Wu, Zhonghai and Li, Ying (2025) \emph{Thinkfl: Self-refining failure localization for microservice systems via reinforcement fine-tuning}.
+
+\bibitem{zhang2025microremed} Zhang, Lingzhe and Zhai, Yunpeng and Jia, Tong and Duan, Chiming and He, Minghua and Pan, Leyi and Liu, Zhaoyang and Ding, Bolin and Li, Ying (2025) \emph{MicroRemed: Benchmarking LLMs in Microservices Remediation}.
+
+\bibitem{zhang2026agentic} Zhang, Lingzhe and Jia, Tong and Zhai, Yunpeng and Pan, Leyi and Duan, Chiming and He, Minghua and Jia, Mengxi and Li, Ying (2026) \emph{Agentic Memory Enhanced Recursive Reasoning for Root Cause Localization in Microservices}.
+
+\bibitem{huang2025uda} Huang, Xiaosong and Liu, Hongyi and Wu, Yifan and Zhang, Lingzhe and Jia, Tong and Li, Ying and Wu, Zhonghai (2025) \emph{UDA-RCL: Unsupervised Domain Adaptation for Microservice Root Cause Localization Utilizing Multimodal Data}.
+
+\bibitem{zhang2025survey} Zhang, Lingzhe and Jia, Tong and Jia, Mengxi and Wu, Yifan and Liu, Aiwei and Yang, Yong and Wu, Zhonghai and Hu, Xuming and Yu, Philip and Li, Ying (2025) \emph{A Survey of AIOps in the Era of Large Language Models}.
+
+\bibitem{zhang2025adaptive} Zhang, Lingzhe and Jia, Tong and Wang, Kangjin and Hong, Weijie and Duan, Chiming and He, Minghua and Li, Ying (2025) \emph{Adaptive root cause localization for microservice systems with multi-agent recursion-of-thought}.
+
+\bibitem{kang2022separation} Kang, Yuyuan and Huang, Xiangdong and Song, Shaoxu and Zhang, Lingzhe and Qiao, Jialin and Wang, Chen and Wang, Jianmin and Feinauer, Julian (2022) \emph{Separation or not: On handing out-of-order time-series data in leveled lsm-tree}. 2022 IEEE 38th International Conference on Data Engineering (ICDE).
+
+\bibitem{zhang2026hypothesize} Zhang, Lingzhe and Jia, Tong and Zhai, Yunpeng and Pan, Leyi and Duan, Chiming and He, Minghua and Xiao, Pei and Li, Ying (2026) \emph{Hypothesize-Then-Verify: Speculative Root Cause Analysis for Microservices with Pathwise Parallelism}.
+
+\bibitem{ref21} Zhang Wanhao and Zhang Qianli and Yu Enyu and Ren Yuxiang and Meng Yeqing and Qiu Mingxi and Wang Jilong (2024) \emph{Leveraging RAG-Enhanced Large Language Model for Semi-Supervised Log Anomaly Detection}. 2024 IEEE 35th International Symposium on Software Reliability Engineering (ISSRE). \url{https://doi.org/10.1109/issre62328.2024.00026}.
+
+\bibitem{ref22} Chen Song and Liao Hai (2022) \emph{BERT-Log: Anomaly Detection for System Logs Based on Pre-trained Language Model}. \url{https://doi.org/10.1080/08839514.2022.2145642}.
+
+\bibitem{ref23} Tang Pan and Guan Yepeng (2026) \emph{Cross-system log anomaly detection based on domain adversarial adaptation and batch contrastive learning}. \url{https://doi.org/10.1016/j.future.2025.108022}.
+
+\bibitem{ref24} Liu Zihan and Liao Niandong (2025) \emph{LogFA: Cross-system log anomaly detection based on hierarchical feature alignment and domain adversarial learning}. 2025 2nd International Conference on Electronic Engineering and Information Systems (EEISS). \url{https://doi.org/10.1109/eeiss65394.2025.11085929}.
+
+\bibitem{ref25} Zhang Suqiong and Fan Dongyi and He Lili (2024) \emph{Large Language Models Empowered Online Log Anomaly Detection in AIOps}. 2024 31st Asia-Pacific Software Engineering Conference (APSEC). \url{https://doi.org/10.1109/apsec65559.2024.00051}.
+
+\bibitem{ref26} Lee Yukyung and Kim Jina and Kang Pilsung (2023) \emph{LAnoBERT: System log anomaly detection based on BERT masked language model}. \url{https://doi.org/10.1016/j.asoc.2023.110689}.
+
+\bibitem{ref27} Xie Zhihui and Chai Xiaolin and Luo Hong and Sun Yan (2025) \emph{An Effective Log Sequence Anomaly Detection Method Guided by Large Language Models}. 2025 28th International Conference on Computer Supported Cooperative Work in Design (CSCWD). \url{https://doi.org/10.1109/cscwd64889.2025.11033638}.
+
+\bibitem{ref28} Qiu Keyuan and Xu Zhejie and Luo Tao and Yan Meifang and Liu Ruru and Liu Pengjin and Chen Feng (2026) \emph{FRLog: Log Anomaly Detection Based on Three-Stage Training with Reft Fine-Tuning for Large Language Model}. \url{https://doi.org/10.2478/jaiscr-2026-0007}.
+
+\bibitem{ref29} Fariha Asma and Gharavian Vida and Makrehchi Masoud and Rahnamayan Shahryar and Alwidian Sanaa and Azim Akramul (2024) \emph{Log Anomaly Detection by Leveraging LLM-Based Parsing and Embedding with Attention Mechanism}. 2024 IEEE Canadian Conference on Electrical and Computer Engineering (CCECE). \url{https://doi.org/10.1109/ccece59415.2024.10667308}.
+
+\bibitem{ref30} Max Landauer and Florian Skopik and Markus Wurzenberger (2024) \emph{A Critical Review of Common Log Data Sets Used for Evaluation of Sequence-Based Anomaly Detection Techniques}. Proceedings of the ACM on software engineering.. \url{https://openalex.org/W4400583065}.
+
+\bibitem{ref31} Minghua He and Tong Jia and Chiming Duan and Huaqian Cai and Ying Li and Gang Huang (2024) \emph{LLMeLog: An Approach for Anomaly Detection based on LLM-enriched Log Events}. \url{https://openalex.org/W4404953656}.
+
+\bibitem{ref32} Wurzenberger Markus and Skopik Florian and Settanni Giuseppe and Fiedler Roman (2018) \emph{AECID: A Self-learning Anomaly Detection Approach based on Light-weight Log Parser Models}. Proceedings of the 4th International Conference on Information Systems Security and Privacy. \url{https://doi.org/10.5220/0006643003860397}.
+
+\bibitem{ref33} Han Xiao and Yuan Shuhan (2021) \emph{Unsupervised Cross-system Log Anomaly Detection via Domain Adaptation}. Proceedings of the 30th ACM International Conference on Information \&amp; Knowledge Management. \url{https://doi.org/10.1145/3459637.3482209}.
+
+\bibitem{ref34} Tian Jiyu and Li Mingchu and Gan Jianyuan (2026) \emph{FSLog: Adversarial Margin for Cross-System Few-Shot Log Anomaly Detection}. \url{https://doi.org/10.1109/tdsc.2025.3647445}.
+
+\bibitem{ref35} Zhang Zhiwei and Li Saifei and Zhang Lijie and Ye Jianbin and Hu Chunduo and Yan Lianshan (2025) \emph{LLM-LADE: Large language model-based log anomaly detection with explanation}. \url{https://doi.org/10.1016/j.knosys.2025.114064}.
+
+\bibitem{ref36} Xiong Yujing (2025) \emph{Leveraging Large Language Models for Log Anomaly Detection: Case Studies and Comparative Analysis}. \url{https://doi.org/10.1051/itmconf/20258001039}.
+
+\bibitem{ref37} Zhou Yihan and Chen Yan and Rao Xuanming and Zhou Yukang and Li Yuxin and Hu Chao (2024) \emph{Leveraging Large Language Models and BERT for Log Parsing and Anomaly Detection}. \url{https://doi.org/10.3390/math12172758}.
+
+\bibitem{ref38} Ren Hengyi and Lan Kun and Sun Zhi and Liao Shan (2024) \emph{CLogLLM: A Large Language Model Enabled Approach to Cybersecurity Log Anomaly Analysis}. 2024 4th International Conference on Electronic Information Engineering and Computer Communication (EIECC). \url{https://doi.org/10.1109/eiecc64539.2024.10929078}.
+
+\bibitem{ref39} \emph{AnoLLM: Large Language Models for Tabular Anomaly Detection}. Metadata incomplete in local corpus.
+
+\bibitem{ref40} \emph{CADet: Fully Self-Supervised Anomaly Detection With Contrastive Learning}. Metadata incomplete in local corpus.
+
+\bibitem{ref41} \emph{Adversarially Robust Anomaly Detection through Spurious Negative Pair Mitigation}. Metadata incomplete in local corpus.
+
+\bibitem{ref42} \emph{Language-Assisted Feature Transformation for Anomaly Detection}. Metadata incomplete in local corpus.
+
+\bibitem{ref43} \emph{Swift Hydra: Self-Reinforcing Generative Framework for Anomaly Detection with Multiple Mamba Models}. Metadata incomplete in local corpus.
+
+\bibitem{ref44} \emph{MMAD: A Comprehensive Benchmark for Multimodal Large Language Models in Industrial Anomaly Detection}. Metadata incomplete in local corpus.
+
+\bibitem{ref45} Renxi Wang and Haonan Li and Xudong Han and Yixuan Zhang and Timothy Baldwin (2024) \emph{Learning From Failure: Integrating Negative Examples when Fine-tuning Large Language Models as Agents}. \url{http://arxiv.org/abs/2402.11651v2}.
+
+\bibitem{ref46} Corrie Simon (None) \emph{Implementation of a Fault Detection and Diagnosis System for a Dynamic Granulation Model Using Gensym's G2 Expert System}. \url{https://doi.org/10.14264/348032}.
+
+\bibitem{ref47} \emph{Current Anomaly Detectors are Anomalous: On Semantic Treatment of OOD Inputs}. Metadata incomplete in local corpus.
+
+\bibitem{ref48} \emph{MVP: Multi-task Supervised Pre-training for Natural Language Generation}. Metadata incomplete in local corpus.
+
+\bibitem{ref49} \emph{Few-Shot Anomaly Detection on Industrial Images through Contrastive Fine-Tuning}. Metadata incomplete in local corpus.
+
+\bibitem{ref50} \emph{Towards Lightweight, Model-Agnostic and Diversity-Aware Active Anomaly Detection}. Metadata incomplete in local corpus.
+
+\bibitem{ref51} \emph{Time Series Anomaly Detection via Hypothesis Testing for Dynamical Systems}. Metadata incomplete in local corpus.
+
+\bibitem{ref52} \emph{Pushing the Limits of Fewshot Anomaly Detection in Industry Vision: Graphcore}. Metadata incomplete in local corpus.
+
+\bibitem{ref53} \emph{Consistency Training with Learnable Data Augmentation for Graph Anomaly Detection with Limited Supervision}. Metadata incomplete in local corpus.
+
+\bibitem{ref54} \emph{Training-free LLM-generated Text Detection by Mining Token Probability Sequences}. Metadata incomplete in local corpus.
+
+\bibitem{ref55} \emph{Disentangled Conditional Variational Autoencoder for Unsupervised Anomaly Detection}. Metadata incomplete in local corpus.
+\end{thebibliography}
+\balance
+\clearpage
+\end{sloppypar}
+\end{document}

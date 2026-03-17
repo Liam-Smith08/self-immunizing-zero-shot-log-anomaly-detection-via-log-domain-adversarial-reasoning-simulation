@@ -1,0 +1,27 @@
+{
+  "source_manifest": "/Users/surevil/Documents/private/Idea2Paper/Paper-KG-Pipeline/output/papers/self-immunizing-zero-shot-log-anomaly-detection-via-log-domain-adversarial-reasoning-simulation/paper.json",
+  "repo_slug": "self-immunizing-zero-shot-log-anomaly-detection-via-log-domain-adversarial-reasoning-simulation",
+  "public_base_url": "https://Liam-Smith08.github.io/self-immunizing-zero-shot-log-anomaly-detection-via-log-domain-adversarial-reasoning-simulation",
+  "title": "Self-Immunizing Zero-Shot Log Anomaly Detection via Log-Domain Adversarial Reasoning Simulation",
+  "publication_date": "2026-03-17",
+  "output_dir": "/Users/surevil/Documents/private/Idea2Paper/release/scholar_repos/self-immunizing-zero-shot-log-anomaly-detection-via-log-domain-adversarial-reasoning-simulation",
+  "files": [
+    ".github/workflows/deploy-pages.yml",
+    ".nojekyll",
+    "CITATION.cff",
+    "README.md",
+    "citation.bib",
+    "index.html",
+    "landing.html",
+    "paper.pdf",
+    "robots.txt",
+    "sitemap.xml",
+    "source/ACM-Reference-Format.bst",
+    "source/acmart.cls",
+    "source/figures/main_results_plot.tex",
+    "source/figures/method_overview.pdf",
+    "source/figures/method_overview.svg",
+    "source/paper.tex",
+    "source/refs.bib"
+  ]
+}
